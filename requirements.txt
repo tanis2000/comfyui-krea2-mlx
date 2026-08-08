@@ -1,0 +1,3 @@
+mlx>=0.20.0
+mflux
+huggingface_hub

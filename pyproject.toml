@@ -1,0 +1,23 @@
+[project]
+name = "comfyui-krea2-mlx"
+description = "ComfyUI nodes for running Krea-2 image generation natively on Apple Silicon via MLX (mflux)."
+version = "0.1.0"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+dependencies = [
+    "mlx>=0.20.0",
+    "mflux",
+    "huggingface_hub",
+]
+classifiers = [
+    "Operating System :: MacOS",
+    "Environment :: GPU",
+]
+
+[project.urls]
+Repository = "https://github.com/vrgamegirl19/comfyui-krea2-mlx"
+"Bug Tracker" = "https://github.com/vrgamegirl19/comfyui-krea2-mlx/issues"
+
+[tool.comfy]
+PublisherId = "vrgamedevgirl"
+DisplayName = "Krea-2 MLX (Apple Silicon)"
