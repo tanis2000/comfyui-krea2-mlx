@@ -19,5 +19,5 @@ Repository = "https://github.com/vrgamegirl19/comfyui-krea2-mlx"
 "Bug Tracker" = "https://github.com/vrgamegirl19/comfyui-krea2-mlx/issues"
 
 [tool.comfy]
-PublisherId = "vrgamedevgirl"
+PublisherId = "tanis2000"
 DisplayName = "Krea-2 MLX (Apple Silicon)"
