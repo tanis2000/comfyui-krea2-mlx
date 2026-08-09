@@ -14,6 +14,37 @@ MODEL_CHOICES = [
 
 QUANTIZE_CHOICES = ["none", "8", "4"]
 
+# MLXBits/krea-2-mlx-q8 and -q4 are genuine mflux-native pre-quantized
+# exports -- confirmed via their own weight-index metadata
+# ({"quantization_level": "8"/"4", "mflux_version": "0.18.0"}) and README
+# (library_name: mflux, base_model: krea/Krea-2-Turbo, usage example using
+# mflux-generate-krea2), not guessed from a naming convention. A separate
+# repo (SceneWorks/krea-2-turbo-mlx) was checked and rejected: it's a
+# diffusers-native pipeline export (Krea2Transformer2DModel, diffusers
+# library tags) with a different weight-key schema than mflux's own Krea2
+# loader expects, so it is NOT wired in here. Using these avoids downloading
+# krea/Krea-2-Turbo's full bf16 original (which also requires HF-gated
+# access approval, see MLX_INTEGRATION_NOTES.md) and quantizing locally.
+_PREQUANTIZED_REPO_MAP = {
+    ("krea2", "8"): "MLXBits/krea-2-mlx-q8",
+    ("krea2", "4"): "MLXBits/krea-2-mlx-q4",
+}
+
+
+def _resolve_prequantized_repo(model_name: str, quantize: str) -> str | None:
+    return _PREQUANTIZED_REPO_MAP.get((model_name, quantize))
+
+
+def _log_resolved_source(model_name: str, quantize: str, custom_model_path: str, resolved_path: str | None) -> None:
+    if custom_model_path.strip():
+        source = f"custom_model_path override: {resolved_path}"
+    elif resolved_path:
+        source = f"pre-quantized: {resolved_path}"
+    else:
+        source = f"original checkpoint for '{model_name}' (bf16, quantizing locally to {quantize})"
+    print(f"[comfyui-krea2-mlx] model_name={model_name!r} quantize={quantize!r} -> {source}", flush=True)
+
+
 _PIPELINE_CACHE = {}
 
 
@@ -126,7 +157,8 @@ class Krea2ModelLoader(io.ComfyNode):
         from mflux.models.common.config.model_config import ModelConfig
         from mflux.models.krea2.variants.txt2img.krea2 import Krea2
 
-        resolved_path = custom_model_path.strip() or None
+        resolved_path = custom_model_path.strip() or _resolve_prequantized_repo(model_name, quantize)
+        _log_resolved_source(model_name, quantize, custom_model_path, resolved_path)
         lora_paths, lora_scales = _parse_loras(loras)
         cache_key = (model_name, quantize, resolved_path, tuple(zip(lora_paths, lora_scales)))
         cached = _PIPELINE_CACHE.get(cache_key)

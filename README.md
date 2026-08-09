@@ -27,6 +27,23 @@ Wraps mflux's `Krea2` model as a native `io.ComfyNode` (v3 schema) pair
   families, Krea-2 does not hard-reject it). Defaults mirror mflux's own
   Krea-2 Turbo CLI defaults: 8 steps, guidance 1.0.
 
+## Pre-quantized downloads
+
+At `quantize` 4 or 8, the loader automatically resolves to
+`MLXBits/krea-2-mlx-q4`/`-q8` instead of downloading the full bf16 original
+from `krea/Krea-2-Turbo` and quantizing it locally — confirmed genuinely
+compatible (not guessed from a naming convention) via the repo's own
+weight-index metadata (`quantization_level`, `mflux_version: "0.18.0"`) and
+README, which explicitly documents it was saved with `mflux` itself. This
+also sidesteps `krea/Krea-2-Turbo`'s HF gating (manual "request access"
+approval) for the common quantized tiers, since the MLXBits mirrors are not
+gated. A different community repo (`SceneWorks/krea-2-turbo-mlx`) was
+checked and rejected — it's a `diffusers`-format pipeline export
+(`Krea2Transformer2DModel`/`Krea2Pipeline`), a different weight-key schema
+than this pack's `mflux`-based loader expects, so it is **not** wired in.
+Setting `custom_model_path` explicitly always overrides this. The ComfyUI
+console prints which path was taken.
+
 ## Combining with comfyui-zimage-mlx
 
 Krea-2 alone only does first-pass text-to-image. To reproduce the CUDA
