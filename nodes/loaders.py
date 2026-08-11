@@ -35,6 +35,64 @@ def _resolve_prequantized_repo(model_name: str, quantize: str) -> str | None:
     return _PREQUANTIZED_REPO_MAP.get((model_name, quantize))
 
 
+def _is_hf_repo_id(path: str) -> bool:
+    """Mirrors mflux's own PathResolution._is_hf_format check: a bare 'org/repo'
+    string, not a local/relative path."""
+    return "/" in path and path.count("/") == 1 and not path.startswith(("./", "../", "~/"))
+
+
+def _ensure_turbo_safetensors(repo_id: str) -> str:
+    """Works around a real mflux 0.18.1 bug/incompatibility: Krea2WeightDefinition
+    hardcodes weight_files=["turbo.safetensors"] for the transformer component
+    (mflux.models.krea2.weights.krea2_weight_definition), and its own
+    get_download_patterns() only fetches that literal filename. Pre-quantized
+    repos that ship the transformer as numbered root-level shards instead --
+    0.safetensors..N.safetensors + model.safetensors.index.json, e.g.
+    MLXBits/krea-2-mlx-q8/-q4 -- never produce a turbo.safetensors, so
+    Krea2Initializer fails with FileNotFoundError before generation ever runs.
+    Confirmed by reading mflux's actual installed source, not guessed.
+
+    Not fixable in mflux from here, so we work around it: download the
+    root-level shards ourselves (a separate, narrowly-scoped snapshot_download
+    call -- mflux's own restrictive allow_patterns never fetches them) and
+    merge them into a turbo.safetensors file inside the same HF cache snapshot
+    dir. One-time and idempotent -- once present, mflux's own
+    WeightLoader._load_mlx_native finds it via the literal filename on every
+    subsequent load, and PathResolution.resolve's "exists_locally" rule takes
+    priority over re-downloading once we hand back a local path.
+
+    Returns the local snapshot directory to pass as model_path (in place of
+    the bare repo id) so mflux treats it as already-resolved.
+    """
+    from huggingface_hub import snapshot_download
+
+    local_dir = snapshot_download(repo_id=repo_id, allow_patterns=["*.safetensors", "*.json"])
+    turbo_path = os.path.join(local_dir, "turbo.safetensors")
+    if os.path.exists(turbo_path):
+        return local_dir
+
+    shard_files = sorted(f for f in os.listdir(local_dir) if re.fullmatch(r"\d+\.safetensors", f))
+    if not shard_files:
+        # Not this kind of mismatch (e.g. already has turbo.safetensors under a
+        # different rule, or a genuinely different layout) -- let mflux's own
+        # error surface instead of masking it.
+        return local_dir
+
+    import mlx.core as mx
+
+    print(
+        f"[comfyui-krea2-mlx] {repo_id} ships {len(shard_files)} root-level transformer "
+        "shards but mflux's Krea2 loader hardcodes a single turbo.safetensors filename -- "
+        "merging shards into turbo.safetensors once (cached in the HF snapshot dir)",
+        flush=True,
+    )
+    weights = {}
+    for f in shard_files:
+        weights.update(mx.load(os.path.join(local_dir, f)))
+    mx.save_safetensors(turbo_path, weights)
+    return local_dir
+
+
 def _log_resolved_source(model_name: str, quantize: str, custom_model_path: str, resolved_path: str | None) -> None:
     if custom_model_path.strip():
         source = f"custom_model_path override: {resolved_path}"
@@ -159,6 +217,8 @@ class Krea2ModelLoader(io.ComfyNode):
 
         resolved_path = custom_model_path.strip() or _resolve_prequantized_repo(model_name, quantize)
         _log_resolved_source(model_name, quantize, custom_model_path, resolved_path)
+        if resolved_path and _is_hf_repo_id(resolved_path):
+            resolved_path = _ensure_turbo_safetensors(resolved_path)
         lora_paths, lora_scales = _parse_loras(loras)
         cache_key = (model_name, quantize, resolved_path, tuple(zip(lora_paths, lora_scales)))
         cached = _PIPELINE_CACHE.get(cache_key)

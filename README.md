@@ -44,6 +44,26 @@ than this pack's `mflux`-based loader expects, so it is **not** wired in.
 Setting `custom_model_path` explicitly always overrides this. The ComfyUI
 console prints which path was taken.
 
+**Known mflux/pre-quantized-repo mismatch, and how this pack works around
+it**: mflux 0.18.1's `Krea2WeightDefinition` hardcodes the transformer
+component's weight filename as a single literal `turbo.safetensors`, and its
+own `get_download_patterns()` only ever fetches that exact filename. The
+MLXBits repos above ship the transformer as root-level numbered shards
+instead (`0.safetensors`..`N.safetensors` + `model.safetensors.index.json`),
+so a plain, un-patched download never produces a `turbo.safetensors` and
+`Krea2Initializer` fails with `FileNotFoundError: Missing specified weight
+files ... ['turbo.safetensors']` before generation ever runs — a real,
+reproducible bug against the actually-installed mflux version, not something
+fixable in mflux from this pack. The loader now works around it:
+`_ensure_turbo_safetensors()` (`nodes/loaders.py`) does its own narrowly
+-scoped `snapshot_download` for the root-level shards (mflux's own
+restrictive `allow_patterns` never fetches them), then merges them via
+`mlx.load`/`mx.save_safetensors` into a `turbo.safetensors` file inside the
+same HF cache snapshot directory. One-time and idempotent per snapshot —
+once present, mflux's own loader finds it via the literal filename on every
+subsequent load. Verified end-to-end (pipeline load + real generation)
+against the actually-installed mflux 0.18.1.
+
 ## Combining with comfyui-zimage-mlx
 
 Krea-2 alone only does first-pass text-to-image. To reproduce the CUDA
@@ -53,6 +73,21 @@ alongside this pack and, in the graph, connect `Krea2Generate`'s `IMAGE`
 output into a `ZImageGenerate` node's `image` input for the img2img refine
 pass. No special combiner node is needed — both packs speak plain ComfyUI
 `IMAGE` tensors.
+
+## Example workflow
+
+[`examples/krea2_mlx_text_to_image.json`](examples/krea2_mlx_text_to_image.json) —
+a minimal `Krea2ModelLoader` → `Krea2Generate` → `PreviewImage` graph using
+the pre-quantized 8-bit build. Load it in ComfyUI via **Workflow → Open** (or
+drag the file onto the canvas).
+
+![Krea-2 MLX example workflow](examples/krea2_mlx_workflow_screenshot.png)
+
+Ran end-to-end via direct Python calls against the real installed package
+(pipeline load + generation, mirroring this repo's own "layer 1" testing
+methodology) after the `turbo.safetensors` merge fix above:
+
+![Krea-2 MLX example output](examples/krea2_mlx_text_to_image_output.png)
 
 ## Notes
 

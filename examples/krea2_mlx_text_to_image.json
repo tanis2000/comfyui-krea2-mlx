@@ -1,0 +1,200 @@
+{
+  "id": "krea2-mlx-text-to-image",
+  "revision": 0,
+  "last_node_id": 4,
+  "last_link_id": 2,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "Krea2ModelLoader",
+      "pos": [80, 120],
+      "size": [340, 150],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "localized_name": "pipeline",
+          "name": "pipeline",
+          "type": "KREA2_PIPELINE",
+          "slot_index": 0,
+          "links": [1]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Krea2ModelLoader"
+      },
+      "widgets_values": [
+        "krea2",
+        "8",
+        "",
+        ""
+      ]
+    },
+    {
+      "id": 2,
+      "type": "Krea2Generate",
+      "pos": [480, 80],
+      "size": [400, 420],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "pipeline",
+          "name": "pipeline",
+          "type": "KREA2_PIPELINE",
+          "link": 1
+        },
+        {
+          "localized_name": "image",
+          "name": "image",
+          "shape": 7,
+          "type": "IMAGE",
+          "link": null
+        },
+        {
+          "localized_name": "prompt",
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {"name": "prompt"},
+          "link": null
+        },
+        {
+          "localized_name": "height",
+          "name": "height",
+          "type": "INT",
+          "widget": {"name": "height"},
+          "link": null
+        },
+        {
+          "localized_name": "width",
+          "name": "width",
+          "type": "INT",
+          "widget": {"name": "width"},
+          "link": null
+        },
+        {
+          "localized_name": "num_inference_steps",
+          "name": "num_inference_steps",
+          "type": "INT",
+          "widget": {"name": "num_inference_steps"},
+          "link": null
+        },
+        {
+          "localized_name": "seed",
+          "name": "seed",
+          "type": "INT",
+          "widget": {"name": "seed"},
+          "link": null
+        },
+        {
+          "localized_name": "guidance",
+          "name": "guidance",
+          "type": "FLOAT",
+          "widget": {"name": "guidance"},
+          "link": null
+        },
+        {
+          "localized_name": "filename_prefix",
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {"name": "filename_prefix"},
+          "link": null
+        },
+        {
+          "localized_name": "negative_prompt",
+          "name": "negative_prompt",
+          "shape": 7,
+          "type": "STRING",
+          "widget": {"name": "negative_prompt"},
+          "link": null
+        },
+        {
+          "localized_name": "image_strength",
+          "name": "image_strength",
+          "shape": 7,
+          "type": "FLOAT",
+          "widget": {"name": "image_strength"},
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "localized_name": "IMAGE",
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "slot_index": 0,
+          "links": [2]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Krea2Generate"
+      },
+      "widgets_values": [
+        "a cozy cabin in a snowy forest at dusk, warm glowing windows, cinematic lighting, highly detailed",
+        1024,
+        1024,
+        8,
+        0,
+        "fixed",
+        1.0,
+        "krea2_mlx/image",
+        "",
+        0.3
+      ]
+    },
+    {
+      "id": 3,
+      "type": "PreviewImage",
+      "pos": [920, 80],
+      "size": [320, 320],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "localized_name": "images",
+          "name": "images",
+          "type": "IMAGE",
+          "link": 2
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "PreviewImage"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 4,
+      "type": "Note",
+      "pos": [80, 300],
+      "size": [340, 230],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {"text": ""},
+      "widgets_values": [
+        "Krea-2 MLX — Text to Image\n\nRequires macOS on Apple Silicon (arm64) and this pack's requirements.txt (mlx, mflux, huggingface_hub) installed in ComfyUI's Python environment.\n\nkrea2 @ 8-bit quantize resolves to the pre-quantized MLXBits/krea-2-mlx-q8 repo automatically. That repo ships its transformer as root-level numbered shards, but the installed mflux (0.18.1) hardcodes a single 'turbo.safetensors' filename -- this loader now downloads the shards and merges them into turbo.safetensors once (cached in the HF snapshot dir) to work around that mismatch. See this pack's README for details."
+      ]
+    }
+  ],
+  "links": [
+    [1, 1, 0, 2, 0, "KREA2_PIPELINE"],
+    [2, 2, 0, 3, 0, "IMAGE"]
+  ],
+  "groups": [],
+  "definitions": {"subgraphs": []},
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 1,
+      "offset": [0, 0]
+    }
+  },
+  "version": 0.4
+}
